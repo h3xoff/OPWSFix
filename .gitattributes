@@ -1,0 +1,6 @@
+# cmd.exe parses batch files with LF line endings unreliably (labels, goto); Windows tools expect CRLF in the ini.
+*.cmd text eol=crlf
+*.ini text eol=crlf
+dist/README.txt text eol=crlf
+*.jpg binary
+*.png binary
