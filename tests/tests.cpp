@@ -483,6 +483,35 @@ void AspectTests() {
     CHECK(!ParseResolution(L"100x100"));
     CHECK(!ParseResolution(L""));
     CHECK(!ParseResolution(nullptr));
+
+    // wide UI canvas: the game keeps 1920x1080 at <= 16:9; wider screens get W*1080/H units
+    CHECK(!WideCanvasWidth(1920, 1080, 0.f));
+    CHECK(!WideCanvasWidth(2560, 1440, 0.f));
+    CHECK(!WideCanvasWidth(3840, 2160, 0.f));
+    CHECK(!WideCanvasWidth(1920, 1200, 0.f));  // 16:10: the game's own path (taller canvas)
+    CHECK(!WideCanvasWidth(1024, 768, 0.f));
+    CHECK(!WideCanvasWidth(0, 1440, 0.f));
+    CHECK(!WideCanvasWidth(3440, 0, 0.f));
+    auto cw = WideCanvasWidth(3440, 1440, 0.f);
+    CHECK(cw && std::fabs(*cw - 2580.f) < 0.01f);
+    cw = WideCanvasWidth(2560, 1080, 0.f);
+    CHECK(cw && std::fabs(*cw - 2560.f) < 0.01f);
+    cw = WideCanvasWidth(5120, 1440, 0.f);  // 32:9
+    CHECK(cw && std::fabs(*cw - 3840.f) < 0.01f);
+    cw = WideCanvasWidth(5120, 1440, 2.39f);  // capped at 21:9-ish
+    CHECK(cw && std::fabs(*cw - 2.39f * 1080.f) < 0.01f);
+    cw = WideCanvasWidth(3440, 1440, 10.f);  // a cap wider than the screen changes nothing
+    CHECK(cw && std::fabs(*cw - 2580.f) < 0.01f);
+    CHECK(!WideCanvasWidth(3440, 1440, 1.5f));  // a cap at or below 16:9 keeps the game's canvas
+    CHECK(!WideCanvasWidth(3440, 1440, 16.f / 9.f));
+    // never widens where the game's own float test chose a narrower branch
+    for (uint32_t h = 480; h <= 4320; ++h) {
+        for (uint32_t w = (h * 16) / 9 - 2; w <= (h * 16) / 9 + 2; ++w) {
+            const bool gameWide = static_cast<float>(w) / static_cast<float>(h) >= 16.f / 9.f;
+            const auto c = WideCanvasWidth(w, h, 0.f);
+            if (c) CHECK(gameWide && *c > 1920.5f);
+        }
+    }
 }
 
 void DxPrefsTests() {
@@ -789,6 +818,7 @@ void ConfigTests() {
         CHECK(d.spinPermille == 990 && d.spinToggleVk == 0 && !d.variableTimestep && d.maxDtMs == 33.f &&
               d.hitchMs == 250 && d.toggleVk == VK_F7);
         CHECK(d.dpiAware && d.monitorAspect && d.aspectW == 0 && d.aspectH == 0 && d.joystickGuard);
+        CHECK(d.wideUi && d.uiMaxAspect == 0.f && !d.movieFill && d.bgFill == BgFill::Slice && d.uiDumpVk == 0);
         CHECK(d.directMouse && d.mouseSensitivity == 1.f && d.mouseVerticalScale == 1.f && d.mouseSnipeScale == 1.f &&
               d.mouseUseGameSens && d.mouseToggleVk == VK_F4 && !d.perfLog);
         w.clear();
@@ -823,6 +853,35 @@ void ConfigTests() {
     }
     ini.Set(L"Framerate", L"AdaptiveSpin", L"off");
     CHECK(!ini.Load().adaptiveSpin);
+    // wide UI keys
+    ini.Set(L"Display", L"WideUI", L"off");
+    ini.Set(L"Display", L"UIMaxAspect", L"2,39");
+    ini.Set(L"Display", L"MovieFill", L"yes");
+    {
+        const Config m = ini.Load(&w);
+        CHECK(!m.wideUi && m.movieFill && std::fabs(m.uiMaxAspect - 2.39f) < 1e-6f && !HasWarning(w, "[Display]"));
+    }
+    ini.Set(L"Display", L"UIMaxAspect", L"11");
+    CHECK(ini.Load(&w).uiMaxAspect == 10.f && HasWarning(w, "[Display] UIMaxAspect=11: outside 0 to 10 - using 10"));
+    ini.Set(L"Display", L"UIMaxAspect", L"1.5");  // never wider than 16:9: the cap would keep the game's UI
+    CHECK(ini.Load(&w).uiMaxAspect == 0.f && HasWarning(w, "[Display] UIMaxAspect=1.5: a cap at or below 16:9"));
+    ini.Set(L"Display", L"BackgroundFill", L"Cover");
+    ini.Set(L"Diagnostics", L"UIDumpKey", L"F9");
+    {
+        const Config m = ini.Load(&w);
+        CHECK(m.bgFill == BgFill::Cover && m.uiDumpVk == VK_F9);
+    }
+    ini.Set(L"Display", L"BackgroundFill", L"stretch");
+    CHECK(ini.Load().bgFill == BgFill::Stretch);
+    ini.Set(L"Display", L"BackgroundFill", L"off");
+    CHECK(ini.Load().bgFill == BgFill::Off);
+    ini.Set(L"Display", L"BackgroundFill", L"wobble");
+    CHECK(ini.Load(&w).bgFill == BgFill::Slice && HasWarning(w, "[Display] BackgroundFill=wobble"));
+    ini.Set(L"Display", L"BackgroundFill", L"slice");
+    ini.Set(L"Diagnostics", L"UIDumpKey", L"none");
+    ini.Set(L"Display", L"UIMaxAspect", L"0");
+    ini.Set(L"Display", L"WideUI", L"1");
+    ini.Set(L"Display", L"MovieFill", L"0");
     ini.Set(L"Mouse", L"Sensitivity", L"0.35");
     ini.Set(L"Mouse", L"VerticalScale", L"1");
     CHECK(std::fabs(ini.Load().mouseSensitivity - 0.35f) < 1e-6f);

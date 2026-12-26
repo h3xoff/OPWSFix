@@ -32,7 +32,7 @@ target_link_libraries(opws_logic PUBLIC opws_common)  # mouselogic: PE section h
 
 # ---- the mod ----
 add_library(OPWSFix SHARED src/fix/main.cpp src/fix/framerate.cpp src/fix/display.cpp src/fix/crashlog.cpp
-  src/fix/joyguard.cpp src/fix/mousecam.cpp src/fix/hotkey.cpp src/fix/hudexport.cpp src/fix/version.rc)
+  src/fix/joyguard.cpp src/fix/mousecam.cpp src/fix/hotkey.cpp src/fix/hudexport.cpp src/fix/nearcode.cpp src/fix/wideui.cpp src/fix/version.rc)
 target_link_libraries(OPWSFix PRIVATE opws_logic opws_common)
 set_target_properties(OPWSFix PROPERTIES SUFFIX ".asi")
 

@@ -12,6 +12,14 @@ namespace opwsfix {
 constexpr int kVkF4 = 0x73;
 constexpr int kVkF7 = 0x76;
 
+// How full-screen background pictures of the UI fill a canvas wider than 16:9 (WideUI).
+enum class BgFill {
+    Off,      // keep the game's centred 1920-unit-wide picture
+    Stretch,  // stretch it horizontally to the canvas width
+    Slice,    // stretch only its middle: the left/right edge strips keep their shape, pinned to the screen edges
+    Cover,    // scale it uniformly until it covers the width (top and bottom cropped)
+};
+
 // Code defaults. They are the values of the shipped dist/OPWSFix.ini (a test checks this), so a missing ini or a
 // missing line behaves exactly like the shipped file.
 struct Config {
@@ -33,6 +41,10 @@ struct Config {
     bool monitorAspect = true;    // make the monitor's aspect ratio (e.g. 21:9) a supported game aspect
     uint32_t aspectW = 0;         // optional override of the resolution used for that aspect (0 = monitor)
     uint32_t aspectH = 0;
+    bool wideUi = true;           // HUD and menus use the full width of screens wider than 16:9 (not a 16:9 block)
+    float uiMaxAspect = 0.f;      // cap of the UI aspect for wide UI, [0, 10]; 0 = the screen's aspect
+    bool movieFill = false;       // story/title movies fill the width of wide screens (top and bottom cropped)
+    BgFill bgFill = BgFill::Slice;  // full-screen UI backgrounds with WideUI
 
     // [Input]
     bool joystickGuard = true;    // hide WinMM joystick ids bound to non-joystick devices (startup crash)
@@ -47,6 +59,7 @@ struct Config {
 
     // [Diagnostics]
     bool perfLog = false;           // frame rate, game speed and limiter statistics in the log every 10 s
+    int uiDumpVk = 0;               // writes the UI layers and nodes on screen to the log (0 = none)
 
     bool operator==(const Config&) const = default;
 };

@@ -285,6 +285,7 @@ std::vector<std::string> OtherModKeyClashes(const Config& c, const std::wstring&
         {"[Framerate] ToggleKey", c.toggleVk},
         {"[Mouse] ToggleKey", c.mouseToggleVk},
         {"[Framerate] SpinToggleKey", c.spinToggleVk},
+        {"[Diagnostics] UIDumpKey", c.uiDumpVk},
     };
     std::vector<std::string> out;
     for (const auto& k : kUpscaleKeys) {
@@ -347,6 +348,22 @@ Config LoadConfig(const std::wstring& ini, std::vector<std::string>* warnings) {
             }
         }
     }
+    c.wideUi = r.Bool(L"Display", L"WideUI", c.wideUi);
+    c.uiMaxAspect = r.Float(L"Display", L"UIMaxAspect", c.uiMaxAspect, 0.f, 10.f);
+    if (c.uiMaxAspect > 0.f && c.uiMaxAspect <= 16.f / 9.f) {
+        r.Warn(L"Display", L"UIMaxAspect", r.Raw(L"Display", L"UIMaxAspect").value_or(L""),
+               "a cap at or below 16:9 (1.78) would never widen the UI (use WideUI=0 for that) - using 0 (no cap)");
+        c.uiMaxAspect = 0.f;
+    }
+    c.movieFill = r.Bool(L"Display", L"MovieFill", c.movieFill);
+    if (const auto raw = r.Raw(L"Display", L"BackgroundFill")) {
+        const std::wstring t = Upper(CleanValue(*raw));
+        if (t == L"SLICE") c.bgFill = BgFill::Slice;
+        else if (t == L"STRETCH") c.bgFill = BgFill::Stretch;
+        else if (t == L"COVER") c.bgFill = BgFill::Cover;
+        else if (t == L"OFF" || t == L"0") c.bgFill = BgFill::Off;
+        else r.Warn(L"Display", L"BackgroundFill", *raw, "not slice, stretch, cover or off - using slice");
+    }
 
     c.joystickGuard = r.Bool(L"Input", L"JoystickGuard", c.joystickGuard);
 
@@ -358,11 +375,13 @@ Config LoadConfig(const std::wstring& ini, std::vector<std::string>* warnings) {
     c.mouseToggleVk = r.Key(L"Mouse", L"ToggleKey", c.mouseToggleVk);
 
     c.perfLog = r.Bool(L"Diagnostics", L"PerfLog", c.perfLog);
+    c.uiDumpVk = r.Key(L"Diagnostics", L"UIDumpKey", c.uiDumpVk);
 
     r.WarnUnknown();
     DropKeyClashes({{"[Framerate] ToggleKey", &c.toggleVk},
                     {"[Mouse] ToggleKey", &c.mouseToggleVk},
-                    {"[Framerate] SpinToggleKey", &c.spinToggleVk}},
+                    {"[Framerate] SpinToggleKey", &c.spinToggleVk},
+                    {"[Diagnostics] UIDumpKey", &c.uiDumpVk}},
                    warnings);
     return c;
 }

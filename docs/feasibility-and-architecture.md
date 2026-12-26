@@ -11,7 +11,8 @@
 (F1, an own limiter in place of F3/F4, DPI awareness and a generic R3). Version 1.0.0 also ships the variable
 timestep (the idea of F2, see 2(a)), the direct mouse camera, the joystick crash guard and the CRI audio frequency
 pin. Upscaling (FSR and the other upscalers of sections 2(d), 2(e), 3.4, 5a to 5c) is not part of OPWSFix: it is
-done by the separate OPWSUpscale mod.
+done by the separate OPWSUpscale mod. Version 1.1.0 adds the full-width HUD and menus (`WideUI`, the idea of A2 in
+2(c) and 3.3, done differently) and the optional movie fill (`MovieFill`).
 
 The authoritative source for the ini keys and the dependencies is `docs/technical.md` and `dist/OPWSFix.ini`. The
 current keys include `MonitorAspect`/`AspectFrom` and `PreciseLimiter`/`SpinMicroseconds`, and there are no external
@@ -156,9 +157,15 @@ already rendering internally at 2400x1350 (supersampling). The scale only accept
   Result: **centred 16:9 HUD (pillarbox), no distortion, no patch.**
   - A "full-width" HUD (A2) is only an experiment. The verification found no anchoring logic, so the result is
     unpredictable [COR].
+  - *Historical:* the layouts do anchor their nodes to the edges or the centre of the parent (`set_reference`).
+    Version 1.1.0 ships the full-width UI (`WideUI=1`, the default): the layer root is widened to W*1080/H units
+    after `FUN_14034E7F0` returns, at its two call sites, instead of A2's patch inside it, and full-screen backgrounds
+    are fitted separately. See the Wide UI section of `docs/technical.md`.
 - **Second 2D path:** `vw::EngineProxy` slot 14 (`FUN_14051C570`) **expands** horizontally instead of pillarboxing
   [VER]. Elements of this layer may behave differently from the `ui::ext` HUD. Needs testing.
 - **FMV:** drawn by `ui::ext::MovieControl` inside the canvas. The expectation is a centred pillarbox [INF].
+  - *Historical:* confirmed in game: story and title videos are pillarboxed with black side bars. Version 1.1.0 adds
+    `MovieFill=1`, which makes them fill the width (top and bottom cropped).
   - The colour of the side bars is unknown (black, or the 3D scene underneath).
   - The fade to black is a native fader (`CFadeOut` -> `FUN_14051D5D0`), not a 1920x1080 asset. Its coverage at 21:9
     is unknown [COR].
@@ -443,7 +450,7 @@ and without an uncapped mode). Phase 4 (A1) was not implemented. Phases 5a to 5c
 |---|---|---|
 | (a) More than 60 FPS | **Feasible with caveats**: the fixed cap is trivial (1 patch); the variable dt is needed for robustness | Low -> Medium |
 | (b) 3440x1440 | **Feasible**: 1 data patch (R3) | Low |
-| (c) 21:9 | **Feasible**: native Hor+, centred 16:9 HUD, 1 effects fix (A1) | Low |
+| (c) 21:9 | **Feasible**: native Hor+, centred 16:9 HUD, 1 effects fix (A1). *Historical:* version 1.1.0 widens the HUD and menus (`WideUI`) | Low |
 | (d) FSR 3 (upscaling) | **Feasible with caveats**: the pipeline has jitter, MVs and depth; there is no official DX11 backend | High |
 | (d) FSR 3 (Frame Generation) | **Not feasible** natively in DX11; use AFMF/LSFG | - |
 | (e) FSR 4 | **Feasible with strong caveats**: depends on an AMD GPU and on DX12 interop | Very high |

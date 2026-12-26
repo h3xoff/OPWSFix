@@ -32,6 +32,18 @@ std::optional<AspectPlan> PlanAspect(uint32_t w, uint32_t h) {
     return p;
 }
 
+std::optional<float> WideCanvasWidth(uint32_t w, uint32_t h, float maxAspect) {
+    if (w == 0 || h == 0) return std::nullopt;
+    // The same float test as the game (cvtsi2ss of both, divss, comiss), so both agree on which branch ran.
+    float aspect = static_cast<float>(w) / static_cast<float>(h);
+    if (!(aspect >= kUiWideThreshold)) return std::nullopt;
+    if (maxAspect > 0.f && aspect > maxAspect) aspect = maxAspect;
+    const float width = aspect * kUiCanvasHeight;
+    // Rounding at exactly 16:9 lands within a hair of 1920: keep the game's canvas unless it really is wider.
+    if (!(width > kUiCanvasWidth + 0.5f)) return std::nullopt;
+    return width;
+}
+
 std::optional<std::pair<uint32_t, uint32_t>> ParseResolution(const wchar_t* text) {
     if (!text) return std::nullopt;
     unsigned w = 0, h = 0;

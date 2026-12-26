@@ -28,6 +28,8 @@ When both are installed, OPWSUpscale also draws the on-screen hotkey HUD, which 
 | **Variable timestep** | Optional. Game speed independent of the frame rate: below the cap, each frame advances the game by the real time it took instead of 1/FPS, so the game no longer runs in slow motion. At the cap nothing changes. Off at startup by default; **F7** switches it on and off in game. Details in [Timestep](#timestep-fixed-in-the-original-game-variable-with-the-mod). |
 | **Resolutions above 1080p** | Declares the process *per-monitor DPI aware*. The exe has no DPI manifest, so with 125% Windows scaling the game saw 2752x1152 instead of 3440x1440 and its list stopped at 1080p. |
 | **21:9 / monitor aspect ratio** | Replaces the 4:3 entry of the game's aspect table (the h/w double and its x100000 integer copy) with the monitor's aspect. 3440x1440 then shows up in the menu and the monitor is detected as "supported". |
+| **Wide UI** | On by default. The game lays its 2D UI out on a 1920x1080-unit canvas that is a centred 16:9 block on wider screens. Both calls of the UI canvas setup go to a hook that widens each UI layer's root to the screen aspect (2580x1080 units at 21:9), so edge-anchored HUD and menu elements sit at the real screen edges. A hook at the entry of the UI tree walk widens full-screen backgrounds before each node's update; framed sea-chart backgrounds are drawn 3-sliced at the picture quad build's AddQuad call; a hook on the script dictionary's `operator[]` widens the map tab's marker range. Details in [Wide UI](#wide-ui). |
+| **Movie fill** | Optional (`MovieFill=1`). Removes the branch that pillarboxes story and title videos on screens wider than the video, so they fill the width (top and bottom cropped). |
 | **Direct mouse camera** | On by default. The game's camera treats mouse movement as a speed multiplied by the frame time: above 60 FPS the same movement turns less (about 1/3 at 170 FPS), and with the variable step it also wobbles from frame to frame. The mod replaces the 2 vtable entries of the camera update (`GameCameraBehaviorForControl`/`ForSnipe`, found through RTTI) with a hook that turns each mouse count into a fixed angle, at any frame rate. With the mouse still, the camera behaves exactly as the original. The gamepad is not changed. **F4** switches back to the game's mouse camera to compare. |
 | **Clean audio above 60 FPS** | The game sets the CRI audio server frequency to FPS x 2; the mod pins it to 120 Hz (the value at 60 FPS), and keeps the 1 ms timer resolution the original limiter requested. |
 | **Startup crash with some controllers** | Intercepts the two WinMM joystick functions the game imports (`joyGetDevCapsW`/`joyGetPosEx`). It hides the ids that DirectInput bound to a connected device that is not a joystick (for example the media-key collection of a GameSir controller). The legacy `dinput.dll` reads out of bounds in that case and closes the game, even without the mod. XInput controllers and real joysticks keep working. |
@@ -35,8 +37,8 @@ When both are installed, OPWSUpscale also draws the on-screen hotkey HUD, which 
 | **HUD state export** | Exports `OPWSFix_GetHudState` (defined in [`src/common/opws_hud_api.h`](../src/common/opws_hud_api.h)) so that OPWSUpscale can show OPWSFix's keys and their state. OPWSFix itself draws nothing. |
 
 **Already works without a mod:**
-- The FOV is vertical, so 21:9 is automatically Hor+.
-- The HUD is 16:9 and centred, without distortion.
+- The FOV is vertical, so 21:9 is automatically Hor+, in-engine cutscenes included.
+- The HUD is 16:9 and centred, without distortion (`WideUI=0` keeps it that way; the default widens it).
 
 **Side effect:** in borderless and fullscreen, the game lists a single aspect ratio, the monitor's.
 - With the mod, a 21:9 monitor shows only 21:9 resolutions (3440x1440, 1720x720).
@@ -119,7 +121,11 @@ How the OPWSFix keys work:
   `A`-`Z`, `0`-`9`, `Numpad0`-`Numpad9`, or a virtual-key code `0x01`-`0xFE`. `none` turns a key off; `0` is the
   digit-0 key.
 - The keys of `OPWSFix.ini` must differ from each other. On a clash the log warns and unbinds the later one:
-  `[Framerate] ToggleKey` wins over `[Mouse] ToggleKey`, which wins over `[Framerate] SpinToggleKey`.
+  `[Framerate] ToggleKey` wins over `[Mouse] ToggleKey`, which wins over `[Framerate] SpinToggleKey`, which wins over
+  `[Diagnostics] UIDumpKey`.
+- `[Diagnostics] UIDumpKey` (unbound by default) is a diagnostic key: it is not in the `hotkeys:` line or the
+  OPWSUpscale HUD. The `wide UI: tree walk hook installed ... UI dump key set` line shows that it works (see
+  [UI dump](#ui-dump)).
 - When OPWSUpscale is installed (`OPWSUpscale.asi` next to `OPWSFix.asi`), the log also warns when an OPWSFix key
   equals one of OPWSUpscale's keys (one press would switch both). Nothing is unbound in that case: change one of them.
 - At startup the log has one `hotkeys:` line with the keys that work in this session and, for each bound key that does
@@ -165,6 +171,10 @@ The ini is read once at startup: changes apply the next time the game starts. Ev
 | `[Display]` | `DpiAware` | `1` | Per-monitor DPI awareness (resolutions above 1080p with Windows scaling). |
 | | `MonitorAspect` | `1` | Make the monitor's aspect ratio (e.g. 21:9) a supported game aspect. |
 | | `AspectFrom` | `auto` | Resolution the aspect is computed from: `auto` (primary monitor) or `WxH`, e.g. `3440x1440`. |
+| | `WideUI` | `1` | UI canvas at the screen aspect on screens wider than 16:9 (HUD and menus at the real edges). `0` = the game's centred 16:9 UI. |
+| | `UIMaxAspect` | `0` | Cap of the UI canvas aspect, `0` (the screen's aspect) or 1.78 to 10, e.g. `2.39`. A cap at or below 16:9 warns and uses `0`. |
+| | `BackgroundFill` | `slice` | Full-screen UI backgrounds with `WideUI=1`: `slice`, `stretch`, `cover` or `off` (see [Wide UI](#wide-ui)). Another value warns and uses `slice`. |
+| | `MovieFill` | `0` | `1` = story and title videos fill the width of a wider screen (top and bottom cropped, about 25% of the height at 21:9). `0` = pillarbox. Independent of `WideUI`. |
 | `[Input]` | `JoystickGuard` | `1` | Hide joystick ids bound to devices that are not joysticks (startup crash). |
 | `[Mouse]` | `DirectCamera` | `1` | Direct mouse camera. `0` = the game's mouse camera. |
 | | `Sensitivity` | `1.0` | 1.0 = the game's speed at 60 FPS (with the menu level). 0.05 to 10. |
@@ -173,6 +183,7 @@ The ini is read once at startup: changes apply the next time the game starts. Ev
 | | `UseGameSensitivity` | `1` | Use the in-game sensitivity level and each camera's own gains. `0` = only `Sensitivity`. |
 | | `ToggleKey` | `F4` | Direct camera <-> the game's mouse camera in game. |
 | `[Diagnostics]` | `PerfLog` | `0` | Statistics every 10 s (developer tool). |
+| | `UIDumpKey` | `none` | Key that writes every UI layer and node on screen to the log (bug reports about the wide UI). |
 
 ### Developer tools (off by default)
 
@@ -182,6 +193,8 @@ diagnostic off.
   fixed in game, to compare the two in the log.
 - `[Diagnostics] PerfLog=0`: set `1` to write the frame rate, game speed and limiter statistics every 10 s. Warnings
   are always written.
+- `[Diagnostics] UIDumpKey=none`: bind a key (for example `F9`) to write the UI on screen to the log (see
+  [UI dump](#ui-dump)). Its output belongs in every bug report about the wide UI.
 
 OPWSUpscale ships its developer keys unbound and its detailed diagnostics off (see its README). If you bind one of
 those keys, OPWSFix warns at startup when it equals one of its own keys.
@@ -245,6 +258,79 @@ the fixed spin. So a 10 s window with a spike may show 1 or 2 unusual frames in 
 `frames over budget`. That is not a regression: the next frame compensates and game time stays exact. Without VSync
 and VRR, only the tearing line moves.
 
+## Wide UI
+
+The game lays its 2D UI (HUD, menus, title screen) out on a virtual canvas. Each UI layer has a root node
+(`ui::ext::NullControl` "root"); at 16:9 and wider the UI canvas setup makes it 1920x1080 units, scaled by H/1080 and
+centred on the screen. On a 21:9 screen the whole UI is therefore a centred 16:9 block. The layouts anchor their nodes
+to the edges or the centre of their parent (`set_reference`), so a wider root is enough to move the edge-anchored
+elements to the real screen edges. `WideUI=1` (the default) does that and fixes what a wider canvas alone gets wrong.
+It needs a game resolution wider than 16:9; at 16:9, 16:10 and 4:3 the game's own canvas is kept.
+
+The hooks redirect calls and function entries in the running process to a small code page allocated within 2 GB of the
+image (rel32 reach). Each part checks the bytes it replaces first and, when they do not match, logs why and stays off.
+Node classes are recognised by their vtable, found through the MSVC RTTI of `ui::ext` (`.?AV<class>@ui@ext@@`).
+
+- **Canvas.** The UI canvas setup (`ui.canvas_setup`, RVA `0x34E7F0`, called with the layer and the render size W, H)
+  has exactly two callers: the layer build (`ui.canvas_call_build`, `0x34DAB1`) and the per-frame resize loop over the
+  layers (`ui.canvas_call_resize`, `0x357591`). Both `call rel32` go to the hook, which runs the game's setup and then
+  sets the root's size to W*1080/H x 1080 units (2580x1080 at 3440x1440) through the root's size setter, after
+  checking that it is the plain store of `ui::ext::BaseControl`. The root's position (screen centre) and scale (H/1080)
+  stay the game's, so the canvas still covers the screen height and now also its width. Centred elements stay centred;
+  mouse hit tests and the 3D-to-HUD markers follow the canvas on their own. The test for "wider than 16:9" repeats
+  the game's own float comparison, so the two always agree. `UIMaxAspect` caps the canvas aspect (the capped canvas stays
+  centred).
+- **Background fill.** Full-screen backgrounds take their size from their texture (1920 units wide, 16:9 or 4:3 art)
+  and would stay a centred 16:9 picture. The UI tree walk (`ui.tree_walk`, RVA `0x5544B0`: per node, the update, then
+  the visible children recursively) gets an entry detour: its first instruction moves to a trampoline, and the hook
+  runs before each node's update. A node is resized to the canvas width through its own `set_size` (so subclasses
+  re-layout) when it is 1920 units wide, it and every parent up to a widened root are horizontally centred (centre
+  anchor and pivot, no x offset, x scale 1), its size does not follow its parent, and it is not a list, text, 3D model
+  or movie. `stretch` keeps its height; `cover` scales a picture's height by the same factor (the canvas crops the top
+  and bottom); `slice` resizes like `stretch` and draws the framed backgrounds 3-sliced (below); `off` leaves the
+  backgrounds alone. When the canvas width changes (a new resolution), the nodes the mod widened are refitted, or
+  restored to 1920 units when the canvas is no longer wider.
+- **3-slice.** The framed sea-chart backgrounds of the title, the menus and the map tab are 1920x1440 textures
+  (`menu_back`, `picture_back_title`, `menu_back_overmask`), recognised by the crc32 of their lower-case name in the
+  layer's texture table. The picture quad build computes the 4 corners (flips, rotation and scale motions included),
+  the vertex colours (fades included) and the UVs, then calls AddQuad once. That call (`ui.picture_addquad`, RVA
+  `0x565AC2`) goes to a stub that passes the node as a 5th argument. For a widened framed background the hook splits
+  the quad along its width into 3 quads with the same batch state: texels 0-470 and 1420-1920 (the wheel, sea serpent,
+  emblem, palm island, waves and the curved ends of the chart border) at the texture's own scale, pinned to the screen
+  edges, and only the middle stretched over the rest. Culling, batching and draw order stay the game's. When the
+  sprite buffer has no room for the extra quads (the game itself never checks it), the quad is drawn stretched and the
+  log says so once. Every other widened background is stretched.
+- **Map marker range.** The map tab's script config (the `MapConfig` dictionary) holds the original map window in
+  canvas units: markers outside `disp_range_min`/`disp_range_max` (x -850/850) are hidden and drawn as edge arrows at
+  `out_draw_pos_min`/`out_draw_pos_max` (the same x). The map window itself grows with the canvas by half the extra
+  width on each side. The scripts read these values every frame through the AngelScript dictionary's `operator[]`
+  (`as.dictionary_index`, RVA `0x3A4CF0`), which gets an entry detour: for these 4 keys only, the hook sets x in the
+  returned 2-float array to +-(850 + (canvas width - 1920) / 2), +-1180 at 2580 units. The y values and every other
+  key stay the game's, and a value a script changed itself is left alone.
+- **Unchanged on purpose.** The low-HP red vignette is 4 corner pieces anchored to the canvas corners: they move to the
+  screen corners at their native size, nothing is stretched. Videos keep their 16:9 picture (see `MovieFill` below).
+  In-engine cutscenes are 3D and already Hor+.
+
+**Movie fill.** Story and title videos are fitted into their layer by a comparison of the layer's and the video's
+aspect: on a screen wider than the video the game takes the height fit (pillarbox, black side bars). `MovieFill=1`
+replaces that `jbe` (`movie.fit_branch`, RVA `0x51F9D9`) with 2 `nop`s, so the width fit runs: the video fills the width
+and its top and bottom are cropped (about 25% of the height at 21:9). It does not depend on `WideUI`.
+
+### UI dump
+
+`[Diagnostics] UIDumpKey` (unbound by default) writes the UI that is on screen to the log, for bug reports about the
+wide UI. It needs `WideUI=1` and the tree walk hook (installed when `BackgroundFill` is not `off` or the key is
+bound). After a press, every layer root the walk reaches in the next 300 ms is written once:
+- `wide UI: UI dump N (layers walked in the next 300 ms; hidden subtrees not expanded)`;
+- per layer, `wide UI: layer '<name>' (<address>)`, then one indented line per node: class, name, draw flag,
+  visibility, alpha, size, offset, scale, anchor and pivot codes (`ref`/`piv`: 0 centre, 1 left/top, 2 right/bottom),
+  the size-follows-parent flags (`succ`), the screen position and scale, and for pictures the texture size and the
+  crc32 of its name. A hidden node is listed without its children;
+- `wide UI: UI dump N end (K layers)`.
+
+At most 64 layers and 6000 node lines are written per dump. The dump only reads memory (with guarded reads) and
+changes nothing.
+
 ## FreeSync in borderless
 
 The game creates a legacy (blt) swapchain. In borderless, VRR works only if Windows upgrades it to the flip model:
@@ -263,7 +349,7 @@ The log shows the detected state (`framerate: Windows 'Optimizations for windowe
 so after a crash and a relaunch the crash report is in the `.prev.log`.
 
 Useful startup lines:
-- `OPWSFix 1.0.0 | fps enabled=...`: the settings in use.
+- `OPWSFix 1.1.0 | fps enabled=...`: the settings in use.
 - `WARNING ...`: an ini value that was not used as written, a key clash, or a game setting that conflicts with the
   mod. The text says what to change.
 - `hotkeys: ...`: the keys that work in this session and why the others do not.
@@ -283,6 +369,21 @@ Useful startup lines:
   with `(not logged again)`; it starts over when the speed has stayed at 99% of real time or more for 1 minute, or
   when the step mode is switched.
 - `audio: CRI server frequency pinned to 120 Hz` and `1 ms timer resolution requested`: the audio fix is active.
+- `wide UI: canvas hook installed (setup rva ..., calls .../...)`, `wide UI: tree walk hook installed (rva ...):
+  backgrounds slice, UI dump key none`, `wide UI: 3-slice draw hook installed` and `wide UI: map marker range hook
+  installed`: the parts of the [wide UI](#wide-ui) that are active. A line that ends with `- not installed`,
+  `- backgrounds stretched, not 3-sliced` or `- map marker range not widened` says which part is off and why (for
+  example after a game update). Without the canvas hook no other part is installed.
+- `wide UI: 3440x1440 -> UI canvas 2580x1080 units (game: 1920x1080)`: the canvas is widened, logged for each new
+  render size. Without this line the game runs at 16:9 or narrower and the UI is the game's own.
+- `wide UI: background '<node>' (<class>, texture WxH #<crc32>) in layer '<layer>': 1920x1080 -> 2580x1080
+  (stretch|3-slice|cover)`: a full-screen background that was widened, once per node. The first 3-sliced draw adds
+  `wide UI: 3-slice drawing on (...)`, and the first map tab visit `wide UI: map marker range x +-1180 (game: +-850)`.
+- `wide UI: layer root ... is not the expected ui node - the UI canvas is no longer widened` and `wide UI: UI quad
+  buffer full or unreadable ... - background drawn stretched`: unexpected states the mod backed out of; please report
+  them.
+- `display: movie fill on: ...`: `MovieFill=1` is active. A `display: ... - movie fill not applied` line says why it
+  is off (for example after a game update).
 
 ## Compatibility
 
@@ -291,6 +392,11 @@ Useful startup lines:
   [Building and tests](#building-and-tests)).
 - Borderless is recommended. Exclusive fullscreen is untested and the game requests 60 Hz for it. Windowed mode lists
   only 16:9 sizes, so the aspect patch has no effect there.
+- The wide UI follows the game's render size: it widens the canvas only when that is wider than 16:9 (in practice
+  `MonitorAspect=1` with borderless or fullscreen on an ultrawide monitor). At 16:9, 16:10 and 4:3, and in windowed
+  mode, the UI is the game's own.
+- The wide UI changes only nodes of the game's `ui::ext` UI tree. A HUD or menu element that is misplaced, cut off or
+  stretched is a bug to report with a [UI dump](#ui-dump) of that screen and a screenshot.
 - With VSync on in the game, never set a cap above the monitor's refresh rate: the game would run permanently slow (the
   log warns).
 - The automatic modes use the **primary monitor**. When the game window is on a monitor of another size, the log warns
@@ -321,6 +427,8 @@ Visual Studio work). There are no external libraries.
 - the variable step: at the cap, below it, limits, hitches and a simulated town sequence whose game time must follow
   real time within 1%;
 - the model of the game's aspect filter, checked on all ~126 million monitor sizes from 640x480 to 16384x16384;
+- the wide UI canvas width (21:9, 32:9, the `UIMaxAspect` cap, and every size within 2 pixels of 16:9 from 480 to 4320
+  lines high, which must agree with the game's own float test);
 - the Windows DirectX preferences, the diagnostic warnings and the joystick filter;
 - the ini parser, key names and clash rules, and the shipped `dist/OPWSFix.ini` (no warnings, values equal to the
   code defaults, version in the header);
@@ -343,5 +451,5 @@ build.cmd
 
 ## Open items
 
-- 21:9 polish (effects, FMV): not done.
+- 21:9 polish of the effects (the fixed 16:9 in the particle and trail world-to-screen): not done.
 - Mouse input through Raw Input instead of the game's cursor: not done.

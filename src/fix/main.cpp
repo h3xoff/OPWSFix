@@ -23,6 +23,7 @@
 #include "pe_image.h"
 #include "timing.h"
 #include "version.h"
+#include "wideui.h"
 #include "win.h"
 
 namespace {
@@ -186,10 +187,11 @@ void Startup(HMODULE self) {
     char aspectFrom[32] = "auto";
     if (g_cfg.aspectW) std::snprintf(aspectFrom, sizeof(aspectFrom), "%ux%u", g_cfg.aspectW, g_cfg.aspectH);
     OPWS_LOG("OPWSFix %s | fps enabled=%d target=%.0f precise=%d spin=%d (%s) variableStep=%d maxDt=%.1fms hitch=%dms "
-             "| dpi=%d monitorAspect=%d aspectFrom=%s | joystickGuard=%d | directCamera=%d | perfLog=%d",
+             "| dpi=%d monitorAspect=%d aspectFrom=%s wideUI=%d uiMaxAspect=%.3g movieFill=%d | joystickGuard=%d "
+             "| directCamera=%d | perfLog=%d",
              kVersion, g_cfg.fpsEnabled, g_cfg.targetFps, g_cfg.preciseLimiter, g_cfg.spinUs, spinMode,
              g_cfg.variableTimestep, g_cfg.maxDtMs, g_cfg.hitchMs, g_cfg.dpiAware, g_cfg.monitorAspect, aspectFrom,
-             g_cfg.joystickGuard, g_cfg.directMouse, g_cfg.perfLog);
+             g_cfg.wideUi, g_cfg.uiMaxAspect, g_cfg.movieFill, g_cfg.joystickGuard, g_cfg.directMouse, g_cfg.perfLog);
 
     auto img = opws::DescribeImage(reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)));
     if (!img) {
@@ -208,6 +210,8 @@ void Startup(HMODULE self) {
     if (g_cfg.dpiAware) g_display.ApplyDpiAwareness();  // first: monitor queries below must see real pixels
     if (g_cfg.fpsEnabled) g_framerate.Init(g_img, g_cfg);
     if (g_cfg.monitorAspect) g_display.PatchAspect(g_img, g_cfg);
+    if (g_cfg.wideUi) opwsfix::InstallWideUi(g_img, g_cfg);
+    if (g_cfg.movieFill) g_display.PatchMovieFill(g_img);
     if (g_cfg.joystickGuard) opwsfix::InstallJoystickGuard(g_img);
     opwsfix::InstallMouseCamera(g_img, g_cfg);
     opwsfix::InitHudExport(g_cfg, g_framerate.limiterActive());

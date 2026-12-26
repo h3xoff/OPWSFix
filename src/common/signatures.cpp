@@ -47,6 +47,35 @@ const std::vector<SigDef> kSigs = {
      SigKind::Rip, 0, 20, 24, 0x725E40, "double: 4:3 aspect slot (0.75), replaced by the monitor's aspect"},
     {"aspect.int_43", "F2 48 0F 2C C0 89 05 ?? ?? ?? ?? F2 48 0F 2C C1 89 05 ?? ?? ?? ?? C3",
      SigKind::Rip, 0, 18, 22, 0x77C748, "int: 4:3 aspect slot as (int)(d*100000) (75000)"},
+
+    // ---------------- wide UI ----------------
+    // UI canvas setup FUN_14034E7F0(layer, W, H): sets the layer's root node ([layer+40h]) trans/scale/size through
+    // vtable +80h/+90h/+88h. At >= 16:9 the size is 1920x1080 (centred 16:9 block). Prologue + first instructions.
+    {"ui.canvas_setup", "48 89 5C 24 08 55 48 8B EC 48 83 EC 50 8B C2 48 8B D9 48 8B 49 40 48 8D 55 28 0F 29 7C 24 30",
+     SigKind::Code, 0, 0, 0, 0x34E7F0, "code: UI canvas setup (layer root size/scale/centre from W,H)"},
+    // Its only two callers (no other call/jmp/pointer reaches it): the layer build (FUN_14034D9C0: mov r8d,r14d;
+    // mov edx,r15d; mov rcx,rbx; call) and the per-frame resize loop over the layers (FUN_140357500).
+    {"ui.canvas_call_build", "45 8B C6 48 8B 43 40 41 8B D7 48 89 41 08 48 8B CB E8 ?? ?? ?? ??",
+     SigKind::Code, 17, 0, 0, 0x34DAB1, "code: call UI canvas setup at layer build"},
+    {"ui.canvas_call_resize", "48 8B 8E D8 05 00 00 44 8B C5 41 8B D6 48 8B 0C 19 E8 ?? ?? ?? ?? 48 8D 5B 08",
+     SigKind::Code, 17, 0, 0, 0x357591, "code: call UI canvas setup when the render size changes"},
+    // UI tree walk FUN_1405544B0(node, dt, force): node->vtbl+10h (update: layout, world transform), then the visible
+    // children (recursive call rel32 to itself), then node->vtbl+18h. Entry: mov [rsp+8],rbx (5 bytes, moved to a
+    // trampoline by the wide-UI background fill, which runs before each node's update).
+    {"ui.tree_walk", "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B 01 41 0F B6 F0 0F 29 74 24 20 48 8B F9 0F 28 F1 FF 50 10",
+     SigKind::Code, 0, 0, 0, 0x5544B0, "code: UI tree walk (per node: update, visible children)"},
+    // PictureControl quad build (vtbl+0x128, FUN_140564F40): the plain AddQuad call (texture, no mask, no tiling, full
+    // ratio). rdi = the node, rdx = pos[4][3], r8 = colour[4][4], r9 = uv[4][2]; E8 at +0x1F.
+    // AngelScript add-on CScriptDictionary::operator[](const std::string&) (returns the CScriptDictValue at node+0x30).
+    // Entry: sub rsp,38h; mov r8,rdx (7 bytes, moved to a trampoline by the map marker range fix).
+    {"as.dictionary_index", "48 83 EC 38 4C 8B C2 48 83 C1 18 48 8D 54 24 20 E8 ?? ?? ?? ?? 48 8B 44 24 20 48 83 C0 30 48 83 C4 38 C3",
+     SigKind::Code, 0, 0, 0, 0x3A4CF0, "code: script dictionary operator[]"},
+    {"ui.picture_addquad", "F3 0F 10 87 48 04 00 00 4C 8D 4D F0 0F 2F C7 4C 8B C6 48 8D 55 80 72 11 48 8B 8F 98 03 00 00 E8 ?? ?? ?? ??",
+     SigKind::Code, 0x1F, 0, 0, 0x565AC2, "code: UI picture quad (plain AddQuad call)"},
+    // Story/title movie fit (FUN_14051F850): comiss xmm1(layerH/W),xmm0(videoH/W); jbe height-fit. Screens wider than
+    // the video take the jbe (pillarbox); falling through fits the width (fills the screen, crops top and bottom).
+    {"movie.fit_branch", "0F 2F C8 76 19 F3 0F 5E D7 F3 0F 59 F2",
+     SigKind::Code, 3, 0, 0, 0x51F9D9, "code: 'jbe' choosing pillarbox (height fit) for movies on wide screens"},
 };
 }  // namespace
 

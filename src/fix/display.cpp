@@ -114,6 +114,20 @@ bool Display::PatchAspect(const opws::ImageInfo& img, const Config& cfg) {
     return true;
 }
 
+bool Display::PatchMovieFill(const opws::ImageInfo& img) {
+    const auto r = opws::Resolve(img, *opws::FindSigDef("movie.fit_branch"));
+    if (!r.ok()) {
+        OPWS_LOG("display: movie fit code not found (matches=%zu) - movie fill not applied", r.matches);
+        return false;
+    }
+    if (!opws::PatchBytes(r.address, {0x90, 0x90}, {0x76, 0x19})) {
+        OPWS_LOG("display: patch of the movie fit (rva %#x) failed - movie fill not applied", r.rva());
+        return false;
+    }
+    OPWS_LOG("display: movie fill on: movies fill the screen width (top and bottom cropped on wide screens)");
+    return true;
+}
+
 std::optional<GameSettings> Display::WaitSettings(const opws::ImageInfo& img) const {
     const auto r = opws::Resolve(img, *opws::FindSigDef("settings.ptr"));
     if (!r.ok()) {

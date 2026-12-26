@@ -37,6 +37,21 @@ F4    Direct mouse camera <-> the game's original mouse camera
 With the companion mod OPWSUpscale installed, Home shows a panel with all the hotkeys and their state.
 
 
+WIDE UI (screens wider than 16:9)
+---------------------------------
+At a resolution wider than 16:9 (for example 3440x1440, borderless), the HUD, menus and title screen use the whole
+width: elements anchored to the screen edges (map, health, button prompts) sit at the real edges. The framed menu
+backgrounds keep their ornaments in shape at the screen edges. Settings in the [Display] section of OPWSFix.ini:
+  WideUI=0              the game's centred 16:9 UI
+  UIMaxAspect=2.39      widest UI aspect ratio (0 = the screen's own, the default)
+  BackgroundFill=...    slice (default), stretch, cover or off
+  MovieFill=1           story and title videos fill the width (top and bottom cut off)
+If a HUD or menu element looks wrong, please report it with a UI dump: set UIDumpKey=F9 in the [Diagnostics]
+section, start the game, open that screen and press F9 once. Then attach scripts\OPWSFix.log and a screenshot
+to an issue at
+  https://github.com/h3xoff/OPWSFix/issues
+
+
 SETTINGS AND LOG
 ----------------
 Settings: <game folder>\scripts\OPWSFix.ini (every key is explained in the file; changes apply at the next start)
